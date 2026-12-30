@@ -2,7 +2,17 @@
 
 Androidの通知欄から動画や音声を保存するアプリです。動画を共有するか、URLを貼り付けて、配信元が提供している形式と画質から選びます。取得、映像と音声の結合、変換はスマートフォン上で実行します。
 
-**v0.13.4 · 動作確認版** ｜ Android 10以降 ｜ arm64-v8a / x86_64
+**v1.0.0** ｜ Android 10以降 ｜ arm64-v8a / x86_64
+
+## インストール
+
+[GitHub Releases から署名済みAPKをダウンロード](https://github.com/Elves-263/LinkSave/releases/latest)
+
+1. 最新リリースの **Assets** で、末尾が .apk のファイルを選びます。Android端末でダウンロードしたファイルを開いてインストールします。
+2. 初回起動時に通知を許可してください。自動検出を使う場合だけ、アプリの「通知アクセス設定」でLinkSaveを許可します。
+3. 配信側の変更で取得に失敗するときは、アプリの「yt-dlp を更新」を試してください。
+
+> **開発版からの移行**　以前のデバッグ版は署名が異なるため上書きできません。キューの処理を終え、必要なリンクや保存済みファイルをバックアップしてから開発版をアンインストールしてください。アプリ内の設定と待機キューは引き継げません。
 
 ## 使い方
 
@@ -37,8 +47,10 @@ Android SDK Platform 36、JDK 17以上、Android SDKの場所を指定した環�
 
 macOS / Linux では `./gradlew testDebugUnitTest assembleDebug` を使います。生成先は `build/outputs/apk/debug/LinkSave-debug.apk` です。Windowsでは `build-apk.bat` でもビルドできます。生成されるAPKは開発用署名です。
 
+リリース用の未署名APKを作るには `./gradlew assembleRelease` を実行してください。配布にはご自身の鍵での署名が必要です。公式版の秘密鍵は含まれません。
+
 ## ライセンス
 
-LinkSaveのオリジナルコードは [GNU General Public License version 3](LICENSE)（GPL-3.0-only）で提供します。利用・改変・再配布が可能です。改変版を配布する場合は変更を明示し、GPLv3に従って対応するソースコードを提供してください。無保証です。詳細はライセンス本文を参照してください。
+LinkSaveのオリジナルコードは [GNU General Public License version 3](LICENSE)（GPL-3.0-only）で提供します。利用・改変・再配布が可能です。改変版を配布する場合は変更を明示し、GPLv3に従って対応するソースコードを提供してください。無保証です。詳細はライセンス本文と[第三者ソフトウェアの案内](THIRD_PARTY.md)を参照してください。
 
 利用している [youtubedl-android](https://github.com/JunkFood02/youtubedl-android)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[FFmpeg](https://ffmpeg.org/)、[Gradle](https://gradle.org/) などの第三者のソフトウェアにはそれぞれのライセンスが適用されます。

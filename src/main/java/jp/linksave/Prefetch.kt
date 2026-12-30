@@ -47,17 +47,15 @@ object Prefetch {
    active=job
    runCatching{
     app.startForegroundService(android.content.Intent(app,PrepareService::class.java).putExtra("job",id))
-   }.onFailure{android.util.Log.i("LinkSaveTiming","prefetch service unavailable")}
+   }
    app.ready()
    thread{
-    val started=SystemClock.elapsedRealtime()
     val power=TransferLock(app,"Prefetch")
     try{
      power.hold(90000L)
      task.run()
      val result=runCatching{task.get()}.getOrNull()
      if(result!=null)ui.post{if(active===job&&Detection.url==next)Detection.verify(next,result)}
-     measureStage(if(RecentInfo.get(next)!=null)"prefetch" else "prefetch-miss",started)
     }finally{
      power.release()
      ui.post{PrepareService.end(id)}
@@ -108,5 +106,3 @@ class PrepareService:android.app.Service(){
  override fun onDestroy(){if(current===this)current=null;super.onDestroy()}
  override fun onTimeout(startId:Int,fgsType:Int){end(key)}
 }
-
-

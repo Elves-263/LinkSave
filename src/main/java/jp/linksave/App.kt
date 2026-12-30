@@ -80,7 +80,7 @@ object Detection {
  }
  fun check(c:Context){
   app=c.applicationContext
-  if(!allowed(app)){stop();update(app,null,"通知アクセス未許可");return}
+  if(!allowed(app)){stop();update(app,null,"自動検出には通知へのアクセスが必要です");return}
   if(listener==null && SystemClock.elapsedRealtime()-lastBind>30000){
    lastBind=SystemClock.elapsedRealtime()
    runCatching{NotificationListenerService.requestRebind(component)}
@@ -98,7 +98,7 @@ object Detection {
    read()
   }catch(e:SecurityException){
    stop()
-   update(app,null,if(allowed(app))"再生情報へのアクセス拒否" else "通知アクセス未許可")
+   update(app,null,if(allowed(app))"再生情報へのアクセス拒否" else "自動検出には通知へのアクセスが必要です")
   }catch(e:IllegalStateException){update(app,null,"再生情報を取得できません・再確認してください")}
  }
  private val recent=LookupCache()
@@ -166,7 +166,6 @@ object Detection {
   val started=SystemClock.elapsedRealtime()
   recent.find(track,started)?.let{
    resolved=MatchResult(it,"照合済み")
-   measureStage("lookup-cache",started)
    return
   }
   val token=generation
@@ -190,7 +189,6 @@ object Detection {
        attempt++
        if(localized)request.addOption("--extractor-args","youtube:lang=ja")
        val json=Engine.dl.execute(request,id,false,null).out
-       measureStage(if(localized)"search-ja" else "search-default",started)
        JSONObject(json)
        }
       }catch(e:Exception){
@@ -199,10 +197,9 @@ object Detection {
         e.message.orEmpty().contains("timed out",true)->"検索タイムアウト"
         else->"検索失敗・再確認"
        }
-       android.util.Log.w("LSLookup","search failed: "+e.javaClass.simpleName)
        MatchResult(null,why)
       }
-      ui.post{if(token==generation){measureStage("lookup",started);resolved=result;read()}}
+      ui.post{if(token==generation){resolved=result;read()}}
      }
      }finally{
       power.release()
@@ -213,15 +210,14 @@ object Detection {
   },350L)
  }
  private fun read(){
-  if(!allowed(app)){stop();update(app,null,"通知アクセス未許可");return}
-  val route=if(listener!=null)"接続済み" else if(watching)"直接監視" else "直接照会"
+  if(!allowed(app)){stop();update(app,null,"自動検出には通知へのアクセスが必要です");return}
   val active=controllers.filter{it.playbackState?.state in listOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING,PlaybackState.STATE_CONNECTING)}
   val player=active.firstOrNull()?:controllers.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PAUSED}
   if(player==null)resetSearch()
-  if(player==null)return update(app,null,"$route・再生情報なし")
+  if(player==null)return update(app,null,"再生中の動画はありません")
   val m=player.metadata
   val pkg=player.packageName
-  val playerName=when(pkg){"com.google.android.youtube"->"YouTube";"jp.nicovideo.android"->"ニコニコ";else->pkg}
+  val playerName=when(pkg){"com.google.android.youtube"->"YouTube";"jp.nicovideo.android"->"ニコニコ";else->"メディア"}
   val url=mediaLink(pkg,m?.getString(MediaMetadata.METADATA_KEY_MEDIA_URI),m?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID),
     listOf(MediaMetadata.METADATA_KEY_ART_URI,MediaMetadata.METADATA_KEY_ALBUM_ART_URI,MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI).map{m?.getString(it)})
   val state=if(active.isEmpty())"一時停止" else "再生中"
@@ -236,7 +232,7 @@ object Detection {
     val label=when{
      found!=null->"動画を照合済み"
      !result?.candidates.isNullOrEmpty() && !dismissed->"通知で候補を確認"
-     else->result?.status?:"動画IDを検索中"
+     else->result?.status?:"動画を検索中"
     }
     update(app,found,"YouTube・"+state+"・"+label)
     if(found!=null&&pendingSelection==current&&!Probe.busy&&Offer.url==null){
@@ -247,7 +243,7 @@ object Detection {
    }
   }
   resetSearch()
-  update(this.app,url,"$route・$playerName・$state・"+if(url!=null)"動画リンクあり" else "URLなし（共有を使用）")
+  update(this.app,url,"$playerName・$state・"+if(url!=null)"リンクを検出" else "共有からリンクを送ってください")
  }
 }
 class Listener:NotificationListenerService(){
@@ -281,7 +277,6 @@ class Paste:Activity(){
 }
 object Engine{
  fun inspect(url:String,id:String?,cancelled:()->Boolean={false}):JSONObject{
-  val start=SystemClock.elapsedRealtime()
   check(!cancelled())
   val target=mediaLink("",url,null,emptyList())
   val youtube=target?.startsWith("https://www.youtube.com/watch?")==true
@@ -291,13 +286,11 @@ object Engine{
   }.getOrNull() else null
   check(!cancelled())
   if(quick!=null&&quick.optString("id")==target?.substringAfter("v=")&&hasHd(quick)){
-   measureStage("inspect-hd",start)
    return quick
   }
   val full=JSONObject(dl.execute(request(url).addOption("-J"),id,false,null).out)
   if(youtube)check(full.optString("id")==target?.substringAfter("v="))
   check(!cancelled())
-  measureStage("inspect-full",start)
   return full
  }
 
@@ -435,7 +428,6 @@ class Worker:Service(){
    startForeground(2,b.build());Queue.redraw?.invoke()
   }
   progress("準備中")
-  val started=SystemClock.elapsedRealtime()
   power.hold(30*60*1000L)
   thread{
    val result=runCatching{
@@ -479,13 +471,9 @@ class Worker:Service(){
       }
       if(!useFreshStreams(parts.sumOf{it.bytes}))try{
        parallelSave(parts,dir,type,ffmpeg,libs,cancelled=cancelled,progress=report)
-       measureStage("parallel-ok",started)
        reused=true
       }catch(e:Exception){
        check(!cancelled())
-       val reason=e.message?.takeIf{it.matches(Regex("HTTP [0-9]+ sizeMatch=(true|false)|Mux failed|Size mismatch|Slow start"))}
-       android.util.Log.i("LinkSaveTiming","parallel-error "+(reason?:e.javaClass.simpleName))
-       measureStage("parallel-fallback",started)
       }
       if(!reused&&!cancelled()){
        refreshed=true
@@ -493,14 +481,13 @@ class Worker:Service(){
        val lock=Any()
        val completed=LongArray(2)
        val total=parts.sumOf{it.bytes}
-       val fetch={n:Int,dst:File->
+       val fetch:(Int,File)->Unit={n,dst->
         val job="$key-$n"
         val req=Engine.request(url).addOption("-f",selectors[n]).addOption("-o",dst.path)
           .addOption("--newline").addOption("--no-mtime").addOption("--no-part")
           // Validate original bytes before the final FFmpeg remux. FixupM4a changes the length.
           .addOption("--fixup","never")
           .addOption("--no-continue").addOption("--force-overwrites")
-        measureStage("stream-$n-start",started)
         Engine.dl.execute(req,job,false){pct,_,_->
          if(cancelled())Engine.dl.destroyProcessById(job)
          else if(pct>=0)synchronized(lock){
@@ -514,19 +501,13 @@ class Worker:Service(){
           }
          }
         }
-        measureStage("stream-$n-end",started)
        }
        try{
         report("映像と音声を並列取得中",-1)
         parallelSave(parts,dir,type,ffmpeg,libs,fetch,cancelled,report)
-        measureStage("parallel-refresh-ok",started)
         reused=true
        }catch(failure:Exception){
         check(!cancelled())
-        android.util.Log.i("LinkSaveTiming","refresh-error "+when(failure.message){
-         "Mux failed","Size mismatch"->failure.message
-         else->errorHint(failure)
-        })
        }
       }
      }
@@ -541,13 +522,10 @@ class Worker:Service(){
       reused=true
      }catch(e:Exception){
       check(signal=="")
-      android.util.Log.i("LinkSaveTiming","cache-error "+errorHint(e))
-      measureStage("cache-retry",started)
      }finally{metadata.delete()}
     }
     if(!reused){check(signal=="");transfer(options(Engine.request(url)))}
     check(signal=="")
-    measureStage(if(refreshed&&reused)"download-refreshed" else if(reused)"download-cache" else "download",started)
     val file=File(dir,"media."+type)
     check(file.length()>0)
     val values=ContentValues().apply{
@@ -562,8 +540,6 @@ class Worker:Service(){
     }catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
    }
    ui.post{
-    measureStage(if(result.isSuccess)"saved" else "interrupted",started)
-    android.util.Log.i("LinkSaveTiming","interactiveAtFinish="+getSystemService(PowerManager::class.java).isInteractive)
     val q=Queue.get(this)
     if(result.isSuccess||signal!="pause"){
      if(q.optJSONObject(0)?.optString("uid")==id)q.remove(0)
@@ -605,7 +581,7 @@ class Main:Activity(){
   page.label("自動検出",19)
   detectionLabel=page.label(Detection.status,14)
   page.addView(Switch(this).apply{
-   text="YouTubeで動画IDを自動検索"
+   text="YouTubeで再生中の動画を検索"
    isChecked=prefs().getBoolean("lookup",false)
    setOnCheckedChangeListener{_,value->
     prefs().edit().putBoolean("lookup",value).apply()
@@ -639,6 +615,12 @@ class Main:Activity(){
    }
   }
   if(Build.VERSION.SDK_INT>=33&&!nm().areNotificationsEnabled())requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"),1)
+  page.action("オープンソースライセンス"){
+   val text=listOf("THIRD_PARTY.md","LICENSE").joinToString("\n\n"){
+    assets.open(it).bufferedReader().use{reader->reader.readText()}
+   }
+   AlertDialog.Builder(this).setTitle("LinkSave "+packageManager.getPackageInfo(packageName,0).versionName).setMessage(text).setPositiveButton("閉じる",null).show()
+  }
   accept(intent)
  }
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);ready()}

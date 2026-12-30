@@ -6,11 +6,15 @@ android {
   applicationId 'jp.linksave'
   minSdk 29
   targetSdk 36
-  versionCode 18
-  versionName '0.13.4'
+  versionCode 19
+  versionName '1.0.0'
   ndk { abiFilters 'arm64-v8a','x86_64' }
  }
- packaging { jniLibs { useLegacyPackaging=true } }
+ buildTypes {
+  release { debuggable false }
+ }
+ sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/oss").get().asFile)
+ packaging { jniLibs { useLegacyPackaging=true; keepDebugSymbols += ["**/*.zip.so"] } }
 }
 dependencies {
  implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
@@ -21,14 +25,8 @@ dependencies {
  testImplementation 'org.json:json:20240303'
 }
 
-
-
-
-
-
-
-
-
-
-
-
+tasks.register("copyLicenses", Copy) {
+ from("LICENSE", "THIRD_PARTY.md")
+ into(layout.buildDirectory.dir("generated/oss"))
+}
+tasks.named("preBuild").configure { dependsOn("copyLicenses") }

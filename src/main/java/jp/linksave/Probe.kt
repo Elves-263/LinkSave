@@ -54,7 +54,6 @@ class Probe:Service(){
    }
   }
   power.hold(120000L)
-  val started=android.os.SystemClock.elapsedRealtime()
   thread{
    val result=runCatching{
     Engine.init(this)
@@ -64,7 +63,6 @@ class Probe:Service(){
     if(key!=id)return@thread
     val info=joined?:if(cached!=null)JSONObject(cached) else Engine.inspect(url,id){key!=id}
     if(cached==null&&joined==null)RecentInfo.put(url,info)
-    measureStage(if(cached==null)"probe" else "probe-cache",started)
     Triple(info.optString("title","動画"),choices(info),info)
    }
    val data=result.getOrNull()
@@ -83,9 +81,3 @@ class Probe:Service(){
  }
  override fun onDestroy(){power.release();if(current===this)current=null;super.onDestroy()}
 }
-
-
-
-
-
-

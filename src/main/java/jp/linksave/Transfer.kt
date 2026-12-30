@@ -3,7 +3,6 @@ package jp.linksave
 import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import java.io.File
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONObject
@@ -30,5 +29,3 @@ object RecentInfo {
  }
  @Synchronized fun get(url:String):String?{expire();return entries[url]?.text}
 }
-fun elapsed(start:Long)=SystemClock.elapsedRealtime()-start
-fun measureStage(label:String,start:Long){Log.i("LinkSaveTiming",label+" ms="+elapsed(start))}
